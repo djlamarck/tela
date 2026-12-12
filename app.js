@@ -258,13 +258,6 @@ function start(i) {
     b.classList.toggle('on', +b.dataset.i === i);
   }
 
-  if (v.canPlayType('application/vnd.apple.mpegurl')) {
-    v.src = url;
-    v.play().catch(() => {
-      $('#spinner').classList.remove('on');
-    });
-    return;
-  }
   if (window.Hls && Hls.isSupported()) {
     const cfg = {
       enableWorker: false,
@@ -302,6 +295,13 @@ function start(i) {
     });
     hls.loadSource(url);
     hls.attachMedia(v);
+    return;
+  }
+  if (v.canPlayType('application/vnd.apple.mpegurl')) {
+    v.src = url;
+    v.play().catch(() => {
+      $('#spinner').classList.remove('on');
+    });
     return;
   }
   $('#spinner').classList.remove('on');
