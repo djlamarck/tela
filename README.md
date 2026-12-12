@@ -1,63 +1,47 @@
 # TELA
 
-TV ao vivo e filmes clássicos de domínio público — site e apps iOS/Android.
+TV ao vivo do Velo Play — site e apps iOS/Android.
 
 - **Site:** https://djlamarck.github.io/tela/
 - **Android:** [`dist/TELA.apk`](dist/TELA.apk)
 - **iOS:** [`dist/TELA.ipa`](dist/TELA.ipa) (sem assinatura)
 
 ## O que tem
-- **7.979 canais ao vivo** em 179 países (192 do Brasil, 31 de Portugal),
-  com busca global, filtro por país e favoritos salvos no aparelho.
-- **TNT Novelas HD** (canal curado em `data/custom.json`, HLS do Velo Play).
-- **219 filmes** e **81 desenhos** de domínio público (Internet Archive).
-- Player HLS/MP4 embutido, tema escuro, funciona no Safari do iPhone e no Chrome.
+- **333 canais ao vivo** do Velo Play, organizados em 9 categorias
+  (Abertos, Filmes e Séries, Notícias, Infantis, Esportes, etc.).
+- Busca por nome, filtro por categoria e favoritos salvos no aparelho.
+- Player HLS com seleção de qualidade, retry automático e tela cheia
+  (inclusive nos apps WebView).
+- Tema escuro, funciona no Safari do iPhone e no Chrome/WebView.
 
 ## Estrutura
 ```
 index.html app.js style.css      site (GitHub Pages, raiz)
-data/                            dados gerados (canais por país, filmes, busca)
+data/veloplay.json               canais e categorias do Velo Play
 ios/                             app iOS SwiftUI + WKWebView (XcodeGen)
 android/                         app Android WebView + build.sh
-tools/                           geradores dos dados
+tools/build_veloplay.py          gerador dos dados
 docs/VELOPLAY.md                 histórico técnico do Velo Play
 legacy/veloplay-ios/             esqueleto arquivado do app nativo
 dist/                            APK e IPA prontos
 ```
 
-## Compilar
-APK (precisa Android SDK 36 + build-tools 36.0.0, x86_64):
+## Atualizar os canais
 ```bash
-./android/build.sh
+python3 tools/build_veloplay.py
 ```
-Assinado com `android/debug.keystore` (chave de debug, senha `teladebug`).
 
-IPA (macOS com Xcode 16 e XcodeGen):
-```bash
-cd ios && xcodegen generate
-xcodebuild -project TELA.xcodeproj -scheme TELA -configuration Release \
-  -destination 'generic/platform=iOS' -derivedDataPath build \
-  CODE_SIGNING_ALLOWED=NO build
-```
-Os workflows `.github/workflows/{android,ios}.yml` geram os dois no CI. O IPA sai
-sem assinatura: assine com Sideloadly/AltStore numa conta Apple (perfil grátis
-expira em ~7 dias).
-
-## Atualizar os dados
-```bash
-python3 tools/build_channels.py
-python3 tools/build_movies.py
-```
+O script registra um aparelho convidado, faz login, baixa as categorias e os
+canais (incluindo todas as qualidades) e grava `data/veloplay.json`. Nenhuma
+credencial fica no repositório.
 
 ## Fontes e limites
-- Canais: [iptv-org](https://github.com/iptv-org/iptv) — só streams HTTPS sem
-  header obrigatório e sem geobloqueio.
-- Filmes: [Internet Archive](https://archive.org) (domínio público).
-- Alguns canais podem falhar no Chrome/Android por CORS; no Safari do iPhone o
-  HLS é nativo e toca direto.
+- Fonte única: **Velo Play** (API `fastcdn.bond`, vídeo `lm.edgecdn.cfd`).
+- Os streams exigem User-Agent de navegador; o site e os apps já enviam.
+- Links de vídeo ao vivo não expiram; o catálogo é atualizado pelo script.
 
 ## Histórico
-O projeto começou como reconstrução do Velo Play para iOS. O APK usa AppGuard
-(VMP) e a API não entrega token, então não foi possível continuar por esse
-caminho — detalhes em [`docs/VELOPLAY.md`](docs/VELOPLAY.md). O TELA é o
-sucessor, com fontes abertas.
+O projeto começou como reconstrução do Velo Play para iOS. A API não liberava
+token na época e o código estava em VMP — detalhes em
+[`docs/VELOPLAY.md`](docs/VELOPLAY.md). Depois o fluxo de registro convidado e
+login foi descoberto, e o TELA passou a usar o Velo Play como fonte única.

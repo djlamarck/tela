@@ -1,211 +1,392 @@
 const $ = s => document.querySelector(s);
-const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+const QUALITY_PREF = ['hd', '720p', 'hd+', '1080p', 'uhd', '4k', '360p', '480p', 'sd'];
+
 const state = {
   tab: localStorage.getItem('tab') || 'live',
-  cc: localStorage.getItem('cc') || 'BR',
-  q: '', idx: null, cache: {}, global: null, extra: [],
-  favs: JSON.parse(localStorage.getItem('favs') || '[]'),
-  hls: null, current: [], opened: null
+  cat: localStorage.getItem('cat') || '',
+  q: '', data: null, favs: [], hls: null,
+  opened: null, current: -1, tried: new Set(), recovered: false
 };
 
-async function j(u) {
-  const r = await fetch(u, { cache: 'no-cache' });
-  if (!r.ok) throw new Error(r.status);
-  return r.json();
+function loadFavs() {
+  let raw = [];
+  try { raw = JSON.parse(localStorage.getItem('favs') || '[]'); } catch (e) {}
+  const ids = [];
+  for (const x of raw) {
+    if (typeof x === 'string') ids.push(x);
+    else if (x && x.id) ids.push(x.id);
+  }
+  state.favs = [...new Set(ids)];
 }
 
-init();
+function saveFavs() {
+  localStorage.setItem('favs', JSON.stringify(state.favs));
+}
+
+function isFav(id) {
+  return state.favs.includes(id);
+}
+
+function catName(id) {
+  const c = state.data && state.data.categories.find(x => x.id === id);
+  return c ? c.n : 'Outros';
+}
+
+function chanLabel(ch) {
+  if (!ch.cat || !ch.cat.length) return 'Outros';
+  return catName(ch.cat[0]);
+}
+
+function pickDefault(streams) {
+  for (const q of QUALITY_PREF) {
+    const i = streams.findIndex(s => (s.q || '') === q);
+    if (i >= 0) return i;
+  }
+  return 0;
+}
 
 async function init() {
   bind();
-  try { state.idx = await j('data/index.json'); }
-  catch (e) { $('#status').textContent = 'Falha ao carregar os dados. Recarregue.'; return; }
-  try { state.extra = await j('data/custom.json'); } catch (e) { state.extra = []; }
-  const list = Object.entries(state.idx.countries).sort((a, b) => a[1].n.localeCompare(b[1].n));
-  $('#country').innerHTML = list.map(([c, v]) => `<option value="${c}">${v.f || ''} ${esc(v.n)} (${v.count})</option>`).join('');
-  if (!state.idx.countries[state.cc]) state.cc = 'BR';
-  $('#country').value = state.cc;
-  syncTabs();
-  render();
+  try {
+    const r = await fetch('data/veloplay.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error(r.status);
+    state.data = await r.json();
+  } catch (e) {
+    $('#status').textContent = 'Falha ao carregar os canais. Recarregue.';
+    return;
+  }
+  if (!['live', 'fav'].includes(state.tab)) state.tab = 'live';
+  loadFavs();
+  buildCategories();
+  setTab(state.tab);
+}
+
+function buildCategories() {
+  const chs = state.data.channels;
+  const counts = new Map();
+  let outros = 0;
+  for (const c of chs) {
+    if (!c.cat || !c.cat.length) outros++;
+    for (const id of c.cat || []) counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  const opts = [`<option value="">Todos (${chs.length})</option>`];
+  for (const c of state.data.categories) {
+    opts.push(`<option value="${esc(c.id)}">${esc(c.n)} (${counts.get(c.id) || 0})</option>`);
+  }
+  if (outros) opts.push(`<option value="__none">Outros (${outros})</option>`);
+  $('#category').innerHTML = opts.join('');
+  $('#category').value = state.cat;
+  if ($('#category').value !== state.cat) {
+    state.cat = '';
+    $('#category').value = '';
+  }
+}
+
+function currentItems() {
+  const all = state.data.channels;
+  const q = norm(state.q.trim());
+  if (q) return all.filter(c => norm(c.n).includes(q));
+  if (state.tab === 'fav') {
+    return state.favs.map(id => all.find(c => c.id === id)).filter(Boolean);
+  }
+  if (!state.cat) return all;
+  if (state.cat === '__none') return all.filter(c => !c.cat || !c.cat.length);
+  return all.filter(c => (c.cat || []).includes(state.cat));
+}
+
+function render() {
+  if (!state.data) return;
+  const items = currentItems();
+  const q = state.q.trim();
+  const word = items.length === 1 ? 'canal' : 'canais';
+  if (q) {
+    $('#status').textContent = `${items.length} ${word} para “${q}”`;
+  } else if (state.tab === 'fav') {
+    $('#status').textContent = items.length ? `${items.length} favorito${items.length === 1 ? '' : 's'}` : 'Nenhum favorito ainda. Toque na estrela dentro do player.';
+  } else if (state.cat) {
+    $('#status').textContent = `${items.length} ${word} · ${state.cat === '__none' ? 'Outros' : catName(state.cat)}`;
+  } else {
+    $('#status').textContent = `${items.length} ${word} ao vivo`;
+  }
+  $('#grid').innerHTML = items.map(cardHTML).join('');
+  syncStar();
+}
+
+function cardHTML(c) {
+  const ini = esc((c.n || '?').trim().charAt(0).toUpperCase());
+  const logo = c.l ? `<img loading="lazy" src="${esc(c.l)}" alt="" onerror="this.remove()">` : '';
+  const pill = isFav(c.id) ? '<span class="pill">★</span>' : '';
+  const q = c.s && c.s[0] && c.s[0].q ? c.s[0].q.toUpperCase() : 'AO VIVO';
+  return `<article class="card${isFav(c.id) ? ' fav' : ''}" data-id="${esc(c.id)}">
+    <div class="thumb">${logo}<span class="ini">${ini}</span>${pill}<span class="live"><i></i>${esc(q)}</span></div>
+    <div class="nm">${esc(c.n)}</div>
+    <div class="sub">${esc(chanLabel(c))}</div>
+  </article>`;
 }
 
 function bind() {
-  $('#q').addEventListener('input', e => { state.q = e.target.value.trim(); render(); });
-  $('#country').addEventListener('change', e => { state.cc = e.target.value; localStorage.setItem('cc', state.cc); render(); });
-  $$('#tabs button').forEach(b => b.addEventListener('click', () => {
-    state.tab = b.dataset.tab; localStorage.setItem('tab', state.tab); syncTabs(); render();
-  }));
-  $('#close').addEventListener('click', closePlayer);
-  $('#player').addEventListener('click', e => { if (e.target.id === 'player') closePlayer(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePlayer(); });
-  $('#video').addEventListener('error', () => {
-    if (!state.opened) return;
-    msg('Não foi possível reproduzir aqui. <a href="' + esc($('#video').src) + '" target="_blank" rel="noopener">Abrir direto</a>');
+  $('#q').addEventListener('input', e => {
+    state.q = e.target.value;
+    render();
+  });
+  $('#category').addEventListener('change', e => {
+    state.cat = e.target.value;
+    state.q = '';
+    $('#q').value = '';
+    localStorage.setItem('cat', state.cat);
+    if (state.tab !== 'live') setTab('live');
+    else render();
+  });
+  $('#tabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-tab]');
+    if (b) setTab(b.dataset.tab);
   });
   $('#grid').addEventListener('click', e => {
-    const card = e.target.closest('.card'); if (!card) return;
-    const it = state.current[+card.dataset.i]; if (!it) return;
-    if (it.kind === 'm') openMovie(it); else openChannel(it);
+    const card = e.target.closest('.card');
+    if (!card) return;
+    const ch = state.data.channels.find(c => c.id === card.dataset.id);
+    if (ch) play(ch);
+  });
+  $('#close').addEventListener('click', closePlayer);
+  $('#player').addEventListener('click', e => {
+    if (e.target.id === 'player') closePlayer();
+  });
+  $('#full').addEventListener('click', toggleFullscreen);
+  $('#fav').addEventListener('click', toggleFav);
+  $('#servers').addEventListener('click', e => {
+    const b = e.target.closest('button[data-i]');
+    if (!b || !state.opened) return;
+    const i = +b.dataset.i;
+    state.tried = new Set();
+    state.recovered = false;
+    start(i);
+  });
+  $('#video').addEventListener('playing', () => {
+    $('#spinner').classList.remove('on');
+    $('#video-msg').style.display = 'none';
+  });
+  $('#video').addEventListener('waiting', () => {
+    if (state.opened) $('#spinner').classList.add('on');
+  });
+  $('#video').addEventListener('error', () => {
+    if (state.opened && !state.hls) fallback();
+  });
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) {
+    document.addEventListener(ev, syncFullIcon);
+  }
+  for (const ev of ['webkitbeginfullscreen', 'webkitendfullscreen']) {
+    $('#video').addEventListener(ev, syncFullIcon);
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && state.opened) closePlayer();
   });
 }
 
-function syncTabs() {
-  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
-  $('#country').style.display = state.tab === 'live' ? '' : 'none';
-}
-
-async function render() {
-  const st = $('#status'), grid = $('#grid');
-  st.textContent = 'Carregando…'; grid.innerHTML = '';
-  try {
-    let items = [], note = '';
-    if (state.tab === 'live') {
-      if (state.q.length >= 2) {
-        if (!state.global) state.global = await j('data/busca.json');
-        const q = norm(state.q);
-        const extra = state.extra.filter(x => norm(x.n).includes(q))
-          .map(x => ({ kind: 'c', ...x, global: true }));
-        items = extra.concat(state.global.filter(x => norm(x[0]).includes(q)).slice(0, 400)
-          .map(x => ({ kind: 'c', n: x[0], l: x[1], c: x[2], s: [{ u: x[3], q: '' }], global: true })));
-        note = ' (todos os países)';
-      } else {
-        items = (await live(state.cc)).map(x => ({ kind: 'c', ...x }));
-      }
-    } else if (state.tab === 'movies' || state.tab === 'toons') {
-      const f = state.tab === 'movies' ? 'filmes' : 'desenhos';
-      items = (await j('data/' + f + '.json')).map(x => ({ kind: 'm', ...x })).filter(x => !state.q || norm(x.t).includes(norm(state.q)));
-    } else {
-      items = state.favs.map(f => ({ kind: f.kind, ...f }));
-      if (state.q) items = items.filter(x => norm(x.kind === 'm' ? x.t : x.n).includes(norm(state.q)));
-    }
-    state.current = items;
-    grid.className = state.tab === 'live' || state.tab === 'fav' ? '' : 'posters';
-    grid.innerHTML = items.map((it, i) => it.kind === 'm' ? movieCard(it, i) : chanCard(it, i)).join('');
-    st.textContent = items.length ? `${items.length} ${items.length === 1 ? 'item' : 'itens'}${note}${state.q ? ' para "' + state.q + '"' : ''}` : 'Nada encontrado.';
-    if (!items.length && state.tab === 'fav') st.textContent = 'Nenhum favorito ainda. Abra um canal ou filme e toque em ☆.';
-  } catch (e) {
-    st.textContent = 'Erro ao carregar. Verifique a conexão e tente de novo.';
+function setTab(tab) {
+  state.tab = tab;
+  state.q = '';
+  $('#q').value = '';
+  localStorage.setItem('tab', tab);
+  for (const b of document.querySelectorAll('#tabs button[data-tab]')) {
+    b.classList.toggle('on', b.dataset.tab === tab);
   }
+  render();
 }
 
-async function live(cc) {
-  if (!state.cache[cc]) state.cache[cc] = await j('data/' + cc + '.json');
-  const extra = state.extra.filter(x => x.c === cc);
-  const base = state.cache[cc].filter(x => !extra.some(e => e.n === x.n && (e.s[0] || {}).u === (x.s[0] || {}).u));
-  return extra.concat(base);
+function play(ch) {
+  state.opened = ch;
+  state.tried = new Set();
+  state.recovered = false;
+  $('#player-title').textContent = ch.n;
+  $('#player').classList.remove('hidden');
+  $('#servers').innerHTML = ch.s.length > 1
+    ? ch.s.map((s, i) => `<button data-i="${i}" class="${i === pickDefault(ch.s) ? 'on' : ''}">${esc((s.q || 'Servidor').toUpperCase())}</button>`).join('')
+    : '';
+  start(pickDefault(ch.s));
+  syncStar();
 }
 
-function catName(id) { return (state.idx.cats && state.idx.cats[id]) || id || ''; }
-function flagOf(cc) { return (state.idx.countries[cc] && state.idx.countries[cc].f) || ''; }
-
-function chanCard(c, i) {
-  const fav = state.favs.some(f => f.kind === 'c' && f.n === c.n && f.s[0].u === c.s[0].u);
-  return `<div class="card${fav ? ' fav' : ''}" data-i="${i}">
-    <div class="thumb"><span class="ini">${esc((c.n || '?').charAt(0))}</span>${c.l ? `<img loading="lazy" src="${esc(c.l)}" alt="" onerror="this.remove()">` : ''}</div>
-    <div class="nm">${c.global ? flagOf(c.c) + ' ' : ''}${esc(c.n)}</div>
-    <div class="sub">${esc(c.cat && c.cat.length ? catName(c.cat[0]) : (c.s[0].q || 'ao vivo'))}</div>
-    <div class="live"><i></i>AO VIVO</div>
-  </div>`;
-}
-
-function movieCard(m, i) {
-  const fav = state.favs.some(f => f.kind === 'm' && f.id === m.id);
-  return `<div class="card poster${fav ? ' fav' : ''}" data-i="${i}">
-    <div class="thumb"><span class="ini">${esc((m.t || '?').charAt(0))}</span><img loading="lazy" src="${esc(m.p)}" alt="" onerror="this.remove()"></div>
-    <div class="nm">${esc(m.t)}</div>
-    <div class="sub">${esc(m.y || '')}</div>
-  </div>`;
-}
-
-function msg(html) {
-  const m = $('#video-msg');
-  if (!html) { m.style.display = 'none'; m.innerHTML = ''; return; }
-  m.innerHTML = html; m.style.display = 'block';
-}
-
-function destroyHls() { if (state.hls) { try { state.hls.destroy(); } catch (e) {} state.hls = null; } }
-
-function play(url) {
+function start(i) {
+  const ch = state.opened;
+  if (!ch || !ch.s[i]) return;
+  state.current = i;
+  const url = ch.s[i].u;
+  destroyHls();
   const v = $('#video');
-  msg(''); destroyHls(); v.pause(); v.removeAttribute('src'); v.load();
-  if (!url) { msg('Sem servidor disponível.'); return; }
-  if (/\.m3u8(\?|$)/i.test(url) && !v.canPlayType('application/vnd.apple.mpegurl')) {
-    if (window.Hls && Hls.isSupported()) {
-      const h = new Hls({ maxBufferLength: 24, manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 2 });
-      h.on(Hls.Events.ERROR, (ev, d) => {
-        if (!d.fatal) return;
-        const a = '<a href="' + esc(url) + '" target="_blank" rel="noopener">Abrir direto</a>';
-        msg(d.type === Hls.ErrorTypes.NETWORK_ERROR ? 'O canal pode não permitir este navegador.' + a : 'Erro de reprodução. ' + a);
-      });
-      h.loadSource(url); h.attachMedia(v); state.hls = h;
-    } else {
-      msg('Formato não suportado aqui. <a href="' + esc(url) + '" target="_blank" rel="noopener">Abrir direto</a>');
-    }
-  } else {
-    v.src = url;
+  v.pause();
+  v.removeAttribute('src');
+  v.load();
+  $('#video-msg').style.display = 'none';
+  $('#spinner').classList.add('on');
+  for (const b of document.querySelectorAll('#servers button[data-i]')) {
+    b.classList.toggle('on', +b.dataset.i === i);
   }
-  v.play().catch(() => {});
+
+  if (v.canPlayType('application/vnd.apple.mpegurl')) {
+    v.src = url;
+    v.play().catch(() => {
+      $('#spinner').classList.remove('on');
+    });
+    return;
+  }
+  if (window.Hls && Hls.isSupported()) {
+    const hls = new Hls({
+      enableWorker: false,
+      lowLatencyMode: false,
+      liveSyncDurationCount: 3,
+      liveMaxLatencyDurationCount: 10,
+      maxBufferLength: 20,
+      maxMaxBufferLength: 40,
+      backBufferLength: 30,
+      manifestLoadingMaxRetry: 4,
+      levelLoadingMaxRetry: 4,
+      fragLoadingMaxRetry: 6,
+      manifestLoadingRetryDelay: 800,
+      levelLoadingRetryDelay: 800,
+      fragLoadingRetryDelay: 800,
+      startFragPrefetch: true
+    });
+    state.hls = hls;
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      v.play().catch(() => {
+        $('#spinner').classList.remove('on');
+      });
+    });
+    hls.on(Hls.Events.ERROR, (_, d) => {
+      if (!d.fatal) return;
+      if (d.type === Hls.ErrorTypes.MEDIA_ERROR && !state.recovered) {
+        state.recovered = true;
+        hls.recoverMediaError();
+        return;
+      }
+      fallback();
+    });
+    hls.loadSource(url);
+    hls.attachMedia(v);
+    return;
+  }
+  $('#spinner').classList.remove('on');
+  showError(url);
 }
 
-function openChannel(c) {
-  state.opened = { kind: 'c', item: c };
-  $('#player-title').textContent = c.n;
-  const srv = c.s || [];
-  $('#servers').innerHTML = srv.length > 1 ? srv.map((s, i) => `<button data-i="${i}" class="${i ? '' : 'on'}">${esc(s.q || 'Servidor ' + (i + 1))}</button>`).join('') : '';
-  $('#servers').onclick = e => {
-    const b = e.target.closest('button'); if (!b) return;
-    [...$('#servers').children].forEach(x => x.classList.remove('on')); b.classList.add('on');
-    play(srv[+b.dataset.i].u);
-  };
-  $('#player').classList.remove('hidden');
-  updateStar();
-  play(srv[0] && srv[0].u);
+function fallback() {
+  const ch = state.opened;
+  if (!ch) return;
+  state.tried.add(state.current);
+  const next = ch.s.findIndex((_, i) => i !== state.current && !state.tried.has(i));
+  if (next >= 0) {
+    toast('Servidor instável, tentando outra qualidade…');
+    state.recovered = false;
+    start(next);
+  } else {
+    showError(ch.s[state.current] && ch.s[state.current].u);
+  }
 }
 
-function openMovie(m) {
-  state.opened = { kind: 'm', item: m };
-  $('#player-title').textContent = m.t + (m.y ? ' (' + m.y + ')' : '');
-  $('#servers').innerHTML = ''; $('#servers').onclick = null;
-  $('#player').classList.remove('hidden');
-  updateStar();
-  play(m.u);
+function showError(url) {
+  destroyHls();
+  $('#spinner').classList.remove('on');
+  $('#video-msg').style.display = 'block';
+  $('#video-msg').innerHTML = 'Não foi possível reproduzir este canal. ' +
+    (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Abrir direto</a>` : '');
+}
+
+function destroyHls() {
+  const h = state.hls;
+  if (!h) return;
+  state.hls = null;
+  try {
+    h.stopLoad();
+    h.detachMedia();
+    h.destroy();
+  } catch (e) {}
 }
 
 function closePlayer() {
-  $('#video').pause(); destroyHls(); $('#video').removeAttribute('src'); $('#video').load();
-  $('#player').classList.add('hidden'); state.opened = null; msg('');
+  destroyHls();
+  const v = $('#video');
+  v.pause();
+  v.removeAttribute('src');
+  v.load();
+  $('#player').classList.add('hidden');
+  $('#player-title').textContent = '—';
+  $('#servers').innerHTML = '';
+  $('#video-msg').style.display = 'none';
+  $('#spinner').classList.remove('on');
+  $('.player-box').classList.remove('fs');
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  }
+  state.opened = null;
+  state.current = -1;
+  state.tried = new Set();
 }
 
-function favKey(op) { return op.kind === 'm' ? 'm|' + op.item.id : 'c|' + op.item.n + '|' + op.item.s[0].u; }
-function isFav(op) { return state.favs.some(f => f.k === favKey(op)); }
-function updateStar() {
-  const op = state.opened; if (!op) return;
-  let b = document.querySelector('.player-head .star');
-  if (!b) {
-    b = document.createElement('button'); b.className = 'star'; b.setAttribute('aria-label', 'Favoritar');
-    b.onclick = () => toggleFav();
-    $('.player-head').insertBefore(b, $('#close'));
-  }
-  b.textContent = isFav(op) ? '★' : '☆';
-}
 function toggleFav() {
-  const op = state.opened; if (!op) return;
-  const k = favKey(op);
-  const at = state.favs.findIndex(f => f.k === k);
-  if (at >= 0) state.favs.splice(at, 1);
-  else state.favs.push({ k, kind: op.kind, ...op.item });
-  localStorage.setItem('favs', JSON.stringify(state.favs));
-  updateStar();
-  if (state.tab === 'fav' || state.tab === 'live') render();
-  toast(at >= 0 ? 'Removido dos favoritos' : 'Salvo nos favoritos');
+  const ch = state.opened;
+  if (!ch) return;
+  const i = state.favs.indexOf(ch.id);
+  if (i >= 0) state.favs.splice(i, 1);
+  else state.favs.push(ch.id);
+  saveFavs();
+  syncStar();
+  if (state.tab === 'fav') render();
+  else {
+    const card = document.querySelector(`.card[data-id="${CSS.escape(ch.id)}"]`);
+    if (card) card.outerHTML = cardHTML(ch);
+  }
+  toast(i >= 0 ? 'Removido dos favoritos' : 'Salvo nos favoritos');
 }
+
+function syncStar() {
+  const on = state.opened && isFav(state.opened.id);
+  $('#fav').classList.toggle('on', !!on);
+}
+
+function toggleFullscreen() {
+  const v = $('#video');
+  const box = $('.player-box');
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    return;
+  }
+  if (v.requestFullscreen) {
+    v.requestFullscreen().catch(() => {
+      if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+      else box.classList.toggle('fs');
+    });
+    return;
+  }
+  if (v.webkitEnterFullscreen) {
+    v.webkitEnterFullscreen();
+    return;
+  }
+  box.classList.toggle('fs');
+}
+
+function syncFullIcon() {
+  const fs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  $('#full').textContent = fs ? '⤢' : '⛶';
+  if (!fs && !$('#video').webkitDisplayingFullscreen) $('.player-box').classList.remove('fs');
+}
+
 let toastT = 0;
 function toast(t) {
   let el = document.querySelector('.toast');
-  if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
-  el.textContent = t; el.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 1600);
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = t;
+  el.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('on'), 1600);
 }
+
+init();

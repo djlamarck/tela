@@ -7,37 +7,43 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TELA">
-<title>TELA — TV ao vivo e filmes</title>
+<title>TELA — TV ao vivo</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://lm.edgecdn.cfd" crossorigin>
+<link rel="preconnect" href="https://pixcdn.cfd" crossorigin>
+<link rel="dns-prefetch" href="https://lm.edgecdn.cfd">
+<link rel="dns-prefetch" href="https://pixcdn.cfd">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <div class="brand"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><rect x="2" y="6" width="44" height="30" rx="6" fill="#ff3b5c"/><path d="M20 14l12 7-12 7z" fill="#fff"/><rect x="14" y="40" width="20" height="3" rx="1.5" fill="#ff3b5c"/></svg><span>TELA</span></div>
-  <div class="search"><input id="q" type="search" placeholder="Buscar canal ou filme" autocomplete="off" enterkeyhint="search"></div>
-  <select id="country" aria-label="País"></select>
+  <div class="search"><input id="q" type="search" placeholder="Buscar canal" autocomplete="off" enterkeyhint="search"></div>
+  <select id="category" aria-label="Categoria"></select>
 </header>
 <nav id="tabs">
   <button data-tab="live" class="on">Ao vivo</button>
-  <button data-tab="movies">Filmes</button>
-  <button data-tab="toons">Desenhos</button>
   <button data-tab="fav">Favoritos</button>
 </nav>
 <main>
   <div id="status"></div>
   <div id="grid"></div>
 </main>
-<footer class="foot">Fontes abertas: <a href="https://github.com/iptv-org/iptv" rel="noopener">iptv-org</a> · <a href="https://archive.org" rel="noopener">Internet Archive</a><br>Apps: <a href="dist/TELA.apk">Android (APK)</a> · <a href="dist/TELA.ipa">iOS (IPA)</a></footer>
-<div id="player" class="hidden" role="dialog" aria-modal="true">
+<footer class="foot">Fonte: Velo Play · Apps: <a href="dist/TELA.apk">Android (APK)</a> · <a href="dist/TELA.ipa">iOS (IPA)</a></footer>
+<div id="player" class="hidden" role="dialog" aria-modal="true" aria-label="Player">
   <div class="player-box">
     <div class="player-head">
       <div id="player-title">—</div>
-      <button id="close" aria-label="Fechar">✕</button>
+      <div class="player-actions">
+        <button id="fav" class="star" aria-label="Favorito">★</button>
+        <button id="full" aria-label="Tela cheia">⛶</button>
+        <button id="close" aria-label="Fechar">✕</button>
+      </div>
     </div>
     <div class="video-wrap">
       <video id="video" controls playsinline webkit-playsinline preload="none"></video>
+      <div id="spinner" class="spinner" aria-hidden="true"></div>
       <div id="video-msg"></div>
     </div>
     <div id="servers"></div>

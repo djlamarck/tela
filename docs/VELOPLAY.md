@@ -55,5 +55,7 @@ Com o Bearer:
 - ao vivo: `/velo/mob/stella/v1/{categories,channels,epg/list}`
 - VOD: `/velo/mob/mar/v1/{categories,assets,asset/<id>/detail|playinfo,search}`
 
-TNT Novelas HD é o canal `jbKybb` (`lm.edgecdn.cfd/stella/jbKybb*/index.m3u8`);
-ele entrou no TELA como canal curado em `data/custom.json`.
+Todos os 333 canais do `stella` estão em `data/veloplay.json` (gerado por
+`tools/build_veloplay.py`); TNT Novelas HD é o canal `jbKybb`
+(`lm.edgecdn.cfd/stella/jbKybb*/index.m3u8`). O TELA deixou de usar
+iptv-org/Internet Archive e agora a fonte única é o Velo Play.
