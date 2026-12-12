@@ -29,5 +29,6 @@ fi
 "$BT/apksigner" sign --ks debug.keystore --ks-pass pass:teladebug --key-pass pass:teladebug \
   --out "$OUT/TELA.apk" "$OUT/aligned.apk"
 "$BT/apksigner" verify --print-certs "$OUT/TELA.apk" | head -3
+mkdir -p ../dist
 cp "$OUT/TELA.apk" ../dist/TELA.apk
 echo "APK: $OUT/TELA.apk ($(stat -c%s "$OUT/TELA.apk") bytes)"
