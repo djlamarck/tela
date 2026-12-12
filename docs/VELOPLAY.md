@@ -45,3 +45,15 @@ virou o sucessor. Abaixo, o resumo técnico para não refazer a investigação.
 Sem uma captura ao vivo do app (MITM) não há como obter o token; o código está
 em VMP. Por isso o projeto passou a usar **fontes abertas** (iptv-org + Internet
 Archive) no site TELA e nos apps iOS/Android deste repositório.
+
+## Atualização (12/12/2026)
+O bloqueio do token foi resolvido depois deste resumo: o app registra o
+aparelho sozinho em `POST /velo/mob/user/v1/register` (com
+`app_key=H47eqVxPJfyFJCdd`) e faz login em `POST /velo/mob/user/v1/login`
+(`device_id` + `canal_code`, senha pbkdf2 devolvida no registro), recebendo JWT.
+Com o Bearer:
+- ao vivo: `/velo/mob/stella/v1/{categories,channels,epg/list}`
+- VOD: `/velo/mob/mar/v1/{categories,assets,asset/<id>/detail|playinfo,search}`
+
+TNT Novelas HD é o canal `jbKybb` (`lm.edgecdn.cfd/stella/jbKybb*/index.m3u8`);
+ele entrou no TELA como canal curado em `data/custom.json`.

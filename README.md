@@ -7,8 +7,9 @@ TV ao vivo e filmes clássicos de domínio público — site e apps iOS/Android.
 - **iOS:** [`dist/TELA.ipa`](dist/TELA.ipa) (sem assinatura)
 
 ## O que tem
-- **7.978 canais ao vivo** em 179 países (191 do Brasil, 31 de Portugal),
+- **7.979 canais ao vivo** em 179 países (192 do Brasil, 31 de Portugal),
   com busca global, filtro por país e favoritos salvos no aparelho.
+- **TNT Novelas HD** (canal curado em `data/custom.json`, HLS do Velo Play).
 - **219 filmes** e **81 desenhos** de domínio público (Internet Archive).
 - Player HLS/MP4 embutido, tema escuro, funciona no Safari do iPhone e no Chrome.
 
