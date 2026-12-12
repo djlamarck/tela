@@ -1,0 +1,38 @@
+name: iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build
+        working-directory: ios
+        run: |
+          xcodebuild -project TELA.xcodeproj -scheme TELA -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" PROVISIONING_PROFILE_SPECIFIER="" build
+      - name: Package IPA
+        working-directory: ios
+        run: |
+          APP=$(find build -type d -name TELA.app | head -1)
+          test -n "$APP"
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          ditto -c -k --sequesterRsrc --keepParent out/Payload out/TELA.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TELA.ipa
+          path: ios/out/TELA.ipa

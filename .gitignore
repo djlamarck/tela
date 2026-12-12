@@ -1,0 +1,5 @@
+android/build/
+ios/build/
+ios/out/
+ios/TELA.xcodeproj/
+*.ipa.bak

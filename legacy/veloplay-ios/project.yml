@@ -1,0 +1,28 @@
+name: VeloPlay
+options:
+  bundleIdPrefix: com.global
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  VeloPlay:
+    type: application
+    platform: iOS
+    sources:
+      - path: VeloPlay
+        excludes:
+          - "Package.swift"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.global.veloplaymob
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.9"
+    dependencies:
+      - sdk: SwiftUI.framework
+      - sdk: AVFoundation.framework
+      - sdk: AVKit.framework

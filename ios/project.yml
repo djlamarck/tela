@@ -1,0 +1,41 @@
+name: TELA
+options:
+  bundleIdPrefix: com.tela
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    GENERATE_INFOPLIST_FILE: YES
+    DEVELOPMENT_TEAM: ""
+targets:
+  TELA:
+    type: application
+    platform: iOS
+    sources:
+      - path: TELA
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tela.app
+        PRODUCT_NAME: TELA
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_CFBundleDisplayName: TELA
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        CODE_SIGN_STYLE: Manual
+    dependencies:
+      - sdk: WebKit.framework
+      - sdk: SafariServices.framework
+schemes:
+  TELA:
+    build:
+      targets:
+        TELA: all
+    run:
+      config: Release
