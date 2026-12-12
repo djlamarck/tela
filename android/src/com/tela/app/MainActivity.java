@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setSupportMultipleWindows(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " TELA/1.3");
+        s.setUserAgentString(s.getUserAgentString() + " TELA/1.4");
         web.setBackgroundColor(Color.parseColor("#0b0d12"));
         chrome = new WebChromeClient() {
             @Override

@@ -68,3 +68,9 @@ parava após o buffer inicial. O TELA agora adiciona um parâmetro único
 (`_t=...`) às playlists a cada recarga, mantendo os segmentos `.ts` em cache.
 Também há um watchdog que recarrega o canal após 15 s sem progresso e troca
 de servidor se travar de novo.
+
+### Por que travava no app (12/12/2026)
+O WebView do Android informa suporte a HLS nativo, e o player usava esse caminho
+antes do hls.js. O HLS nativo também respeita o cache de 4 h da playlist e
+parava após o buffer inicial. Agora o TELA prefere o hls.js sempre que houver
+Media Source Extensions (Android/desktop); o HLS nativo fica só para iOS/Safari.

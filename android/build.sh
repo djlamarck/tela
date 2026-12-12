@@ -10,7 +10,7 @@ rm -rf "$OUT" && mkdir -p "$OUT/compiled" "$OUT/classes" "$OUT/dex"
 "$BT/aapt2" compile --dir res -o "$OUT/compiled"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$JAR" \
   --manifest AndroidManifest.xml --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 4 --version-name 1.3 \
+  --version-code 5 --version-name 1.4 \
   $(find "$OUT/compiled" -name '*.flat')
 javac -source 11 -target 11 -classpath "$JAR" -d "$OUT/classes" $(find src -name '*.java')
 "$BT/d8" --release --lib "$JAR" --min-api 24 --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
