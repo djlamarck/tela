@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TELA">
+<title>TELA — TV ao vivo e filmes</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><rect x="2" y="6" width="44" height="30" rx="6" fill="#ff3b5c"/><path d="M20 14l12 7-12 7z" fill="#fff"/><rect x="14" y="40" width="20" height="3" rx="1.5" fill="#ff3b5c"/></svg><span>TELA</span></div>
+  <div class="search"><input id="q" type="search" placeholder="Buscar canal ou filme" autocomplete="off" enterkeyhint="search"></div>
+  <select id="country" aria-label="País"></select>
+</header>
+<nav id="tabs">
+  <button data-tab="live" class="on">Ao vivo</button>
+  <button data-tab="movies">Filmes</button>
+  <button data-tab="toons">Desenhos</button>
+  <button data-tab="fav">Favoritos</button>
+</nav>
+<main>
+  <div id="status"></div>
+  <div id="grid"></div>
+</main>
+<div id="player" class="hidden" role="dialog" aria-modal="true">
+  <div class="player-box">
+    <div class="player-head">
+      <div id="player-title">—</div>
+      <button id="close" aria-label="Fechar">✕</button>
+    </div>
+    <div class="video-wrap">
+      <video id="video" controls playsinline webkit-playsinline preload="none"></video>
+      <div id="video-msg"></div>
+    </div>
+    <div id="servers"></div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
