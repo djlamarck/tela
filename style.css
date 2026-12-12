@@ -47,3 +47,5 @@ video{width:100%;max-height:64vh;display:block;background:#000}
 .toast.on{opacity:1}
 .foot{padding:24px 4px;color:#5b6478;font-size:12px;text-align:center}
 @media(max-width:420px){.brand span{display:none}select{max-width:30vw}}
+
+.foot a{color:#8b93a7}
