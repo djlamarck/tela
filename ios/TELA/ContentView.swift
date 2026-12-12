@@ -4,8 +4,11 @@ import WebKit
 struct ContentView: View {
     @State private var reloadID = UUID()
     @State private var failed = false
+    @State private var home = ContentView.freshHome()
 
-    private let home = URL(string: "https://djlamarck.github.io/tela/")!
+    private static func freshHome() -> URL {
+        URL(string: "https://djlamarck.github.io/tela/?v=\(Int(Date().timeIntervalSince1970))")!
+    }
     private let bg = Color(red: 0.043, green: 0.051, blue: 0.071)
 
     var body: some View {
@@ -25,6 +28,7 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                     Button("Tentar de novo") {
                         failed = false
+                        home = Self.freshHome()
                         reloadID = UUID()
                     }
                     .buttonStyle(.borderedProminent)

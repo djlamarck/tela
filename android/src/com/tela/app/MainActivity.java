@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setSupportMultipleWindows(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " TELA/1.2");
+        s.setUserAgentString(s.getUserAgentString() + " TELA/1.3");
         web.setBackgroundColor(Color.parseColor("#0b0d12"));
         chrome = new WebChromeClient() {
             @Override
@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
-        if (saved == null) web.loadUrl(START);
+        if (saved == null) web.loadUrl(START + "?v=" + System.currentTimeMillis());
         else web.restoreState(saved);
     }
 

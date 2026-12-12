@@ -59,3 +59,12 @@ Todos os 333 canais do `stella` estão em `data/veloplay.json` (gerado por
 `tools/build_veloplay.py`); TNT Novelas HD é o canal `jbKybb`
 (`lm.edgecdn.cfd/stella/jbKybb*/index.m3u8`). O TELA deixou de usar
 iptv-org/Internet Archive e agora a fonte única é o Velo Play.
+
+
+## Playlist ao vivo e cache (12/12/2026)
+O CDN serve `index.m3u8` com `Cache-Control: max-age=14400` e
+`EXT-X-ALLOW-CACHE:YES`; o navegador/WebView guardava a playlist e o vídeo
+parava após o buffer inicial. O TELA agora adiciona um parâmetro único
+(`_t=...`) às playlists a cada recarga, mantendo os segmentos `.ts` em cache.
+Também há um watchdog que recarrega o canal após 15 s sem progresso e troca
+de servidor se travar de novo.
