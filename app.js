@@ -6,7 +6,7 @@ const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toL
 const state = {
   tab: localStorage.getItem('tab') || 'live',
   cc: localStorage.getItem('cc') || 'BR',
-  q: '', idx: null, cache: {}, global: null,
+  q: '', idx: null, cache: {}, global: null, extra: [],
   favs: JSON.parse(localStorage.getItem('favs') || '[]'),
   hls: null, current: [], opened: null
 };
@@ -23,6 +23,7 @@ async function init() {
   bind();
   try { state.idx = await j('data/index.json'); }
   catch (e) { $('#status').textContent = 'Falha ao carregar os dados. Recarregue.'; return; }
+  try { state.extra = await j('data/custom.json'); } catch (e) { state.extra = []; }
   const list = Object.entries(state.idx.countries).sort((a, b) => a[1].n.localeCompare(b[1].n));
   $('#country').innerHTML = list.map(([c, v]) => `<option value="${c}">${v.f || ''} ${esc(v.n)} (${v.count})</option>`).join('');
   if (!state.idx.countries[state.cc]) state.cc = 'BR';
@@ -65,8 +66,10 @@ async function render() {
       if (state.q.length >= 2) {
         if (!state.global) state.global = await j('data/busca.json');
         const q = norm(state.q);
-        items = state.global.filter(x => norm(x[0]).includes(q)).slice(0, 400)
-          .map(x => ({ kind: 'c', n: x[0], l: x[1], c: x[2], s: [{ u: x[3], q: '' }], global: true }));
+        const extra = state.extra.filter(x => norm(x.n).includes(q))
+          .map(x => ({ kind: 'c', ...x, global: true }));
+        items = extra.concat(state.global.filter(x => norm(x[0]).includes(q)).slice(0, 400)
+          .map(x => ({ kind: 'c', n: x[0], l: x[1], c: x[2], s: [{ u: x[3], q: '' }], global: true })));
         note = ' (todos os países)';
       } else {
         items = (await live(state.cc)).map(x => ({ kind: 'c', ...x }));
@@ -90,7 +93,9 @@ async function render() {
 
 async function live(cc) {
   if (!state.cache[cc]) state.cache[cc] = await j('data/' + cc + '.json');
-  return state.cache[cc];
+  const extra = state.extra.filter(x => x.c === cc);
+  const base = state.cache[cc].filter(x => !extra.some(e => e.n === x.n && (e.s[0] || {}).u === (x.s[0] || {}).u));
+  return extra.concat(base);
 }
 
 function catName(id) { return (state.idx.cats && state.idx.cats[id]) || id || ''; }

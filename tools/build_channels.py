@@ -33,6 +33,26 @@ def usable(stream):
     return True
 
 
+def curated(out):
+    """Canais fixos de data/custom.json (ex.: TNT Novelas) que o build preserva."""
+    try:
+        with open(os.path.join(out, "custom.json"), encoding="utf-8") as f:
+            raw = json.load(f)
+    except Exception:
+        return []
+    items = []
+    for c in raw:
+        streams = [s for s in (c.get("s") or []) if s.get("u")]
+        if not c.get("n") or not streams:
+            continue
+        items.append({
+            "n": c["n"], "l": c.get("l"), "c": c.get("c") or "XX",
+            "cat": (c.get("cat") or [])[:2],
+            "s": [{"u": s["u"], "q": s.get("q") or ""} for s in streams[:4]],
+        })
+    return items
+
+
 def main():
     channels = get("channels")
     streams = get("streams")
@@ -63,6 +83,7 @@ def main():
         })
 
     items.sort(key=lambda x: x["n"].lower())
+    items = curated(OUT) + items
     os.makedirs(OUT, exist_ok=True)
     by_country = collections.defaultdict(list)
     for it in items:
