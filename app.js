@@ -8,8 +8,30 @@ const state = {
   tab: localStorage.getItem('tab') || 'live',
   cat: localStorage.getItem('cat') || '',
   q: '', data: null, favs: [], hls: null,
-  opened: null, current: -1, tried: new Set(), recovered: false
+  opened: null, current: -1, tried: new Set(), recovered: false,
+  stalls: 0, lastStart: 0, lastProgress: 0
 };
+
+const CacheBustingLoader = (() => {
+  const Base = window.Hls && Hls.DefaultConfig && Hls.DefaultConfig.loader;
+  if (!Base || typeof Base !== 'function') return null;
+  try {
+    return class extends Base {
+      load(context, config, callbacks) {
+        if (context && (context.type === 'manifest' || context.type === 'level')) {
+          try {
+            const u = new URL(context.url, location.href);
+            u.searchParams.set('_t', Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+            context.url = u.href;
+          } catch (e) {}
+        }
+        super.load(context, config, callbacks);
+      }
+    };
+  } catch (e) {
+    return null;
+  }
+})();
 
 function loadFavs() {
   let raw = [];
@@ -162,15 +184,21 @@ function bind() {
     const i = +b.dataset.i;
     state.tried = new Set();
     state.recovered = false;
+    state.stalls = 0;
     start(i);
   });
   $('#video').addEventListener('playing', () => {
+    state.lastProgress = Date.now();
     $('#spinner').classList.remove('on');
     $('#video-msg').style.display = 'none';
   });
   $('#video').addEventListener('waiting', () => {
     if (state.opened) $('#spinner').classList.add('on');
   });
+  $('#video').addEventListener('timeupdate', () => {
+    state.lastProgress = Date.now();
+  });
+  setInterval(checkStall, 4000);
   $('#video').addEventListener('error', () => {
     if (state.opened && !state.hls) fallback();
   });
@@ -200,6 +228,9 @@ function play(ch) {
   state.opened = ch;
   state.tried = new Set();
   state.recovered = false;
+  state.stalls = 0;
+  state.lastStart = 0;
+  state.lastProgress = 0;
   $('#player-title').textContent = ch.n;
   $('#player').classList.remove('hidden');
   $('#servers').innerHTML = ch.s.length > 1
@@ -213,6 +244,8 @@ function start(i) {
   const ch = state.opened;
   if (!ch || !ch.s[i]) return;
   state.current = i;
+  state.lastStart = Date.now();
+  state.lastProgress = 0;
   const url = ch.s[i].u;
   destroyHls();
   const v = $('#video');
@@ -233,11 +266,12 @@ function start(i) {
     return;
   }
   if (window.Hls && Hls.isSupported()) {
-    const hls = new Hls({
+    const cfg = {
       enableWorker: false,
       lowLatencyMode: false,
-      liveSyncDurationCount: 3,
-      liveMaxLatencyDurationCount: 10,
+      liveSyncDurationCount: 2,
+      liveMaxLatencyDurationCount: 4,
+      maxLiveSyncPlaybackRate: 1.3,
       maxBufferLength: 20,
       maxMaxBufferLength: 40,
       backBufferLength: 30,
@@ -248,7 +282,9 @@ function start(i) {
       levelLoadingRetryDelay: 800,
       fragLoadingRetryDelay: 800,
       startFragPrefetch: true
-    });
+    };
+    if (CacheBustingLoader) cfg.loader = CacheBustingLoader;
+    const hls = new Hls(cfg);
     state.hls = hls;
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       v.play().catch(() => {
@@ -272,6 +308,31 @@ function start(i) {
   showError(url);
 }
 
+function checkStall() {
+  if (!state.opened || !state.lastStart) return;
+  const v = $('#video');
+  if (v.paused || v.ended || v.seeking) return;
+  if ($('#video-msg').style.display === 'block') return;
+  const ref = state.lastProgress || state.lastStart;
+  if (Date.now() - ref > 15000) onStall();
+}
+
+function onStall() {
+  if (!state.opened) return;
+  const now = Date.now();
+  if (now - state.lastStart > 30000) state.stalls = 0;
+  state.stalls++;
+  state.lastProgress = Date.now();
+  if (state.stalls >= 2) {
+    state.stalls = 0;
+    toast('Sinal instável, trocando de servidor…');
+    fallback();
+  } else {
+    toast('Sem sinal, recarregando…');
+    start(state.current);
+  }
+}
+
 function fallback() {
   const ch = state.opened;
   if (!ch) return;
@@ -291,7 +352,16 @@ function showError(url) {
   $('#spinner').classList.remove('on');
   $('#video-msg').style.display = 'block';
   $('#video-msg').innerHTML = 'Não foi possível reproduzir este canal. ' +
-    (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Abrir direto</a>` : '');
+    `<button id="retry">Tentar de novo</button>` +
+    (url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">Abrir direto</a>` : '');
+  const retry = $('#retry');
+  if (retry) retry.addEventListener('click', () => {
+    state.tried = new Set();
+    state.recovered = false;
+    state.stalls = 0;
+    $('#video-msg').style.display = 'none';
+    start(state.current);
+  });
 }
 
 function destroyHls() {
@@ -306,6 +376,8 @@ function destroyHls() {
 }
 
 function closePlayer() {
+  state.stalls = 0;
+  state.lastProgress = 0;
   destroyHls();
   const v = $('#video');
   v.pause();
